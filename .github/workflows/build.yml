@@ -2,6 +2,8 @@ name: Build APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,7 +15,18 @@ jobs:
           java-version: 17
       # ubuntu-latest runners ship with the Android SDK preinstalled (ANDROID_HOME)
       - run: chmod +x gradlew && ./gradlew assembleDebug --stacktrace
+      - run: cp app/build/outputs/apk/debug/app-debug.apk MoodLog.apk
       - uses: actions/upload-artifact@v4
         with:
           name: moodlog-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: MoodLog.apk
+      # Publishes the APK as the "latest" release, so it can be downloaded straight to a phone.
+      - name: Update "latest" release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest MoodLog.apk --title "MoodLog (latest build)" \
+            --notes "Debug build of ${GITHUB_SHA::7}. Open this page on your phone and tap MoodLog.apk to install." \
+            --target "$GITHUB_SHA"
