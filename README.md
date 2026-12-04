@@ -30,5 +30,6 @@ Pushing to GitHub also builds the APK via `.github/workflows/build.yml`.
 CI publishes every build on `main` to the `latest` release with `versionCode=<run number>` in its notes.
 The app checks that release when it opens (and from Settings > Check for updates), downloads the APK
 and opens the Android installer. For updates to install over the old app, every build must be signed
-with the same key: add repository secrets `SIGNING_KEYSTORE_B64` (base64 of the keystore, alias `moodlog`)
-and `SIGNING_PASSWORD`. The repo must be public, since the app reads releases without a token.
+with the same key: add a long `SIGNING_PASSWORD` repository secret, then run the "Create signing key (run once)"
+workflow, which commits a keystore encrypted with that password to `signing/`. The repo must be public, since the
+app reads releases without a token.

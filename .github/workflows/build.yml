@@ -15,17 +15,16 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      # Restore the shared signing key so each build installs over the previous one.
-      # Without these secrets the build falls back to a throwaway debug key.
-      - name: Restore signing key
+      # Use the shared keystore (created by the "Create signing key" workflow) so each build
+      # installs over the previous one. Without it the build falls back to a throwaway debug key.
+      - name: Locate signing key
         env:
-          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/moodlog.jks"
-            echo "SIGNING_KEYSTORE=$RUNNER_TEMP/moodlog.jks" >> "$GITHUB_ENV"
+          if [ -f signing/moodlog.p12 ] && [ -n "$SIGNING_PASSWORD" ]; then
+            echo "SIGNING_KEYSTORE=$GITHUB_WORKSPACE/signing/moodlog.p12" >> "$GITHUB_ENV"
           else
-            echo "::warning::SIGNING_KEYSTORE_B64 secret is not set; in-app updates won't install over this build."
+            echo "::warning::No shared signing key; in-app updates won't install over this build."
           fi
       # ubuntu-latest runners ship with the Android SDK preinstalled (ANDROID_HOME)
       - run: chmod +x gradlew && ./gradlew assembleDebug --stacktrace

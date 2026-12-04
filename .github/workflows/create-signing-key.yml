@@ -1,0 +1,31 @@
+name: Create signing key (run once)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Generate password-protected keystore
+        env:
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: |
+          if [ -z "$SIGNING_PASSWORD" ]; then echo "::error::Add the SIGNING_PASSWORD repository secret first."; exit 1; fi
+          if [ -f signing/moodlog.p12 ]; then echo "::error::signing/moodlog.p12 already exists. Delete it first to rotate the key."; exit 1; fi
+          mkdir -p signing
+          keytool -genkeypair -keystore signing/moodlog.p12 -storetype PKCS12 -alias moodlog \
+            -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=MoodLog" \
+            -storepass "$SIGNING_PASSWORD" -keypass "$SIGNING_PASSWORD"
+      - name: Commit keystore
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add signing/moodlog.p12
+          git commit -m "Add release signing keystore (encrypted with the SIGNING_PASSWORD secret)"
+          git push
