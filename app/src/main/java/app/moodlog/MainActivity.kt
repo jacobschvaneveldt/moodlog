@@ -34,16 +34,20 @@ import app.moodlog.ui.insights.InsightsScreen
 import app.moodlog.ui.log.LogScreen
 import app.moodlog.ui.settings.SettingsScreen
 import app.moodlog.ui.theme.MoodLogTheme
+import app.moodlog.ui.update.UpdateDialog
+import app.moodlog.update.Updater
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val repository = (application as MoodLogApp).container.repository
+        val container = (application as MoodLogApp).container
+        val repository = container.repository
         setContent {
             MoodLogTheme {
                 val vm: MoodViewModel = viewModel(factory = MoodViewModel.factory(repository))
-                MoodLogNav(vm)
+                MoodLogNav(vm, container.updater)
+                UpdateDialog(container.updater)
             }
         }
     }
@@ -57,7 +61,7 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
 }
 
 @Composable
-private fun MoodLogNav(vm: MoodViewModel) {
+private fun MoodLogNav(vm: MoodViewModel, updater: Updater) {
     val nav = rememberNavController()
     val backStack by nav.currentBackStackEntryAsState()
     val current = backStack?.destination
@@ -96,7 +100,7 @@ private fun MoodLogNav(vm: MoodViewModel) {
                 HistoryScreen(vm, onEdit = { nav.navigate("edit/$it") })
             }
             composable(Tab.Insights.route) { InsightsScreen(vm) }
-            composable(Tab.Settings.route) { SettingsScreen(vm) }
+            composable(Tab.Settings.route) { SettingsScreen(vm, updater) }
         }
     }
 }

@@ -33,13 +33,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
 import app.moodlog.data.BackupCodec
 import app.moodlog.ui.MoodViewModel
+import app.moodlog.update.UpdateState
+import app.moodlog.update.Updater
+import androidx.compose.material.icons.filled.SystemUpdate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 @Composable
-fun SettingsScreen(vm: MoodViewModel) {
+fun SettingsScreen(vm: MoodViewModel, updater: Updater) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val repo = vm.repository
@@ -85,6 +88,24 @@ fun SettingsScreen(vm: MoodViewModel) {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+
+        Group("App updates") {
+            SettingRow(
+                Icons.Filled.SystemUpdate,
+                "Check for updates",
+                "You have version ${updater.currentVersionName}. MoodLog also checks each time it opens.",
+            ) {
+                scope.launch {
+                    toast("Checking for updates…")
+                    updater.dismissed.value = false
+                    when (val r = updater.check()) {
+                        is UpdateState.UpToDate -> toast("You're on the latest version")
+                        is UpdateState.Error -> toast(r.message)
+                        else -> Unit
+                    }
+                }
+            }
+        }
 
         Group("Cloud sync") {
             SettingRow(

@@ -13,11 +13,30 @@ android {
         applicationId = "app.moodlog"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // CI passes the GitHub Actions run number so every build has a higher versionCode.
+        val buildNumber = (System.getenv("BUILD_NUMBER") ?: "1").toInt()
+        versionCode = buildNumber
+        versionName = "1.0.$buildNumber"
+        buildConfigField("String", "UPDATE_REPO", "\"jacobschvaneveldt/moodlog\"")
+    }
+
+    // A fixed signing key (from CI secrets) lets each new build install over the previous one.
+    val keystoreFile = System.getenv("SIGNING_KEYSTORE")?.let { file(it) }
+    signingConfigs {
+        if (keystoreFile != null && keystoreFile.exists()) {
+            create("shared") {
+                storeFile = keystoreFile
+                storePassword = System.getenv("SIGNING_PASSWORD")
+                keyAlias = "moodlog"
+                keyPassword = System.getenv("SIGNING_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfigs.findByName("shared")?.let { signingConfig = it }
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -32,6 +51,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 

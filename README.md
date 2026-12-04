@@ -25,3 +25,10 @@ Requires JDK 17+ and the Android SDK (platform 35).
 
 The APK lands in `app/build/outputs/apk/debug/app-debug.apk`. Or open the folder in Android Studio and press Run.
 Pushing to GitHub also builds the APK via `.github/workflows/build.yml`.
+
+## In-app updates
+CI publishes every build on `main` to the `latest` release with `versionCode=<run number>` in its notes.
+The app checks that release when it opens (and from Settings > Check for updates), downloads the APK
+and opens the Android installer. For updates to install over the old app, every build must be signed
+with the same key: add repository secrets `SIGNING_KEYSTORE_B64` (base64 of the keystore, alias `moodlog`)
+and `SIGNING_PASSWORD`. The repo must be public, since the app reads releases without a token.
