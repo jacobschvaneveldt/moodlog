@@ -18,10 +18,13 @@ jobs:
         run: |
           if [ -z "$SIGNING_PASSWORD" ]; then echo "::error::Add the SIGNING_PASSWORD repository secret first."; exit 1; fi
           if [ -f signing/moodlog.p12 ]; then echo "::error::signing/moodlog.p12 already exists. Delete it first to rotate the key."; exit 1; fi
+          # keytool only accepts ASCII passwords, so derive one from the secret.
+          KEY_PW=$(printf '%s' "$SIGNING_PASSWORD" | sha256sum | cut -d' ' -f1)
+          echo "::add-mask::$KEY_PW"
           mkdir -p signing
           keytool -genkeypair -keystore signing/moodlog.p12 -storetype PKCS12 -alias moodlog \
             -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=MoodLog" \
-            -storepass "$SIGNING_PASSWORD" -keypass "$SIGNING_PASSWORD"
+            -storepass "$KEY_PW" -keypass "$KEY_PW"
       - name: Commit keystore
         run: |
           git config user.name "github-actions[bot]"

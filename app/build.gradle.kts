@@ -26,9 +26,9 @@ android {
         if (keystoreFile != null && keystoreFile.exists()) {
             create("shared") {
                 storeFile = keystoreFile
-                storePassword = System.getenv("SIGNING_PASSWORD")
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
                 keyAlias = "moodlog"
-                keyPassword = System.getenv("SIGNING_PASSWORD")
+                keyPassword = System.getenv("KEYSTORE_PASSWORD")
             }
         }
     }
