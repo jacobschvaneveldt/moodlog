@@ -10,12 +10,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** Minimal dark palette: near-black surfaces, soft lavender accent, white text. */
+/** Minimal AMOLED palette: pure black background, near-black surfaces, soft lavender accent, white text. */
 object Palette {
-    val Background = Color(0xFF141318)
-    val Surface = Color(0xFF1D1C22)
-    val SurfaceHigh = Color(0xFF26252C)
-    val Line = Color(0xFF3A3941)
+    val Background = Color(0xFF000000)
+    val Surface = Color(0xFF111113)
+    val SurfaceHigh = Color(0xFF1C1C1F)
+    val Line = Color(0xFF2E2E33)
     val Text = Color(0xFFF4F3F7)
     val TextMuted = Color(0xFF9D9CA6)
     val Accent = Color(0xFFB7A6F7)

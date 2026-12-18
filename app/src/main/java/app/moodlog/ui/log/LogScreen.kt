@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -121,20 +122,21 @@ fun LogScreen(vm: MoodViewModel, entryId: String?, onDone: (() -> Unit)?) {
 
     val selected = emotionId?.let(Emotions::find)
 
+    var hasScrolled by rememberSaveable { mutableStateOf(entryId != null) }
+
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            Text(
-                greeting(),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 4.dp),
+            EmotionDescription(
+                emotion = selected,
+                showHint = !hasScrolled,
+                modifier = Modifier.fillMaxWidth().height(132.dp).padding(horizontal = 16.dp, vertical = 12.dp),
             )
             EmotionWheel(
                 selectedId = emotionId,
-                onSelect = { emotionId = it.id },
+                onSelect = { emotionId = it.id; hasScrolled = true },
+                onScrollStart = { hasScrolled = true },
                 modifier = Modifier.fillMaxWidth().weight(1f),
             )
-            EmotionDescription(selected, Modifier.fillMaxWidth().height(150.dp).padding(horizontal = 24.dp, vertical = 12.dp))
-            Spacer(Modifier.height(84.dp))
         }
         AnimatedVisibility(
             visible = selected != null,
@@ -153,7 +155,7 @@ fun LogScreen(vm: MoodViewModel, entryId: String?, onDone: (() -> Unit)?) {
             existing = existing,
             onDismiss = { showSheet = false },
             onSaved = {
-                Toast.makeText(context, if (existing != null) "Entry updated" else "Saved", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, "Saved", Toast.LENGTH_SHORT).show()
                 showSheet = false
                 emotionId = null
                 onDone?.invoke()
@@ -162,38 +164,37 @@ fun LogScreen(vm: MoodViewModel, entryId: String?, onDone: (() -> Unit)?) {
     }
 }
 
-private fun greeting(): String = when (LocalTime.now().hour) {
-    in 5..11 -> "Good morning.\nHow are you feeling?"
-    in 12..16 -> "Good afternoon.\nHow are you feeling?"
-    in 17..21 -> "Good evening.\nHow are you feeling?"
-    else -> "Up late?\nHow are you feeling?"
-}
-
 @Composable
-private fun EmotionDescription(emotion: Emotion?, modifier: Modifier) {
+private fun EmotionDescription(emotion: Emotion?, showHint: Boolean, modifier: Modifier) {
     AnimatedContent(
         targetState = emotion,
         transitionSpec = { fadeIn() togetherWith fadeOut() },
         label = "description",
         modifier = modifier,
     ) { e ->
-        Column {
-            if (e == null) {
-                Text(
-                    "Scroll to turn the wheel. Tap the feeling that fits best, from broad in the middle to specific at the edge.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            } else {
-                if (e.parent != null) {
-                    Text(
-                        e.path.dropLast(1).joinToString("  ·  ") { it.name },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        if (e == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.CenterStart) {
+                if (showHint) Text("Pick emotion", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(horizontal = 8.dp))
+            }
+        } else {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(Palette.SurfaceHigh, RoundedCornerShape(20.dp))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            ) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(e.name, style = MaterialTheme.typography.titleLarge)
+                    if (e.parent != null) {
+                        Text(
+                            "  " + e.path.dropLast(1).joinToString(" · ") { it.name },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(bottom = 3.dp),
+                        )
+                    }
                 }
-                Text(e.name, style = MaterialTheme.typography.headlineSmall)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(4.dp))
                 Text(e.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -271,7 +272,7 @@ private fun EntrySheet(
             OutlinedTextField(
                 value = note,
                 onValueChange = { note = it },
-                placeholder = { Text("Notes (optional)") },
+                placeholder = { Text("Notes") },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 3,
                 maxLines = 8,
@@ -331,12 +332,12 @@ private fun EntrySheet(
             }
 
             Spacer(Modifier.height(24.dp))
-            Text("Rate your mood", style = MaterialTheme.typography.titleMedium)
+            Text("Rating", style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(12.dp))
             RatingRow(selected = rating, onSelect = { rating = it })
 
             Spacer(Modifier.height(24.dp))
-            PrimaryButton(if (existing != null) "Save changes" else "Save", enabled = rating != null) {
+            PrimaryButton("Save", enabled = rating != null) {
                 val r = rating ?: return@PrimaryButton
                 val ts = if (customTime) timestamp else System.currentTimeMillis()
                 val base = existing ?: MoodEntry(rating = r)

@@ -6,12 +6,14 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberScrollableState
 import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -64,7 +66,12 @@ private fun Segment.center() = start + sweep / 2f
  * at once. Scroll up and down to turn it; tap any feeling to select it.
  */
 @Composable
-fun EmotionWheel(selectedId: String?, onSelect: (Emotion) -> Unit, modifier: Modifier = Modifier) {
+fun EmotionWheel(
+    selectedId: String?,
+    onSelect: (Emotion) -> Unit,
+    modifier: Modifier = Modifier,
+    onScrollStart: () -> Unit = {},
+) {
     // Start with the first core emotion facing right; jump to the selection when editing.
     var rotation by remember {
         val sel = selectedId?.let { id -> SEGMENTS.flatten().firstOrNull { it.emotion.id == id } }
@@ -77,6 +84,8 @@ fun EmotionWheel(selectedId: String?, onSelect: (Emotion) -> Unit, modifier: Mod
         rotation = (rotation + delta * geo.degPerPx) % 360f
         delta
     }
+
+    LaunchedEffect(scrollState.isScrollInProgress) { if (scrollState.isScrollInProgress) onScrollStart() }
 
     val measurer = rememberTextMeasurer()
     val styles = remember {
@@ -91,6 +100,7 @@ fun EmotionWheel(selectedId: String?, onSelect: (Emotion) -> Unit, modifier: Mod
 
     Canvas(
         modifier
+            .clipToBounds()
             .scrollable(scrollState, Orientation.Vertical)
             .pointerInput(Unit) {
                 detectTapGestures { pos ->
