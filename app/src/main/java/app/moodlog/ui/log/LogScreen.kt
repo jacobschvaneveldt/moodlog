@@ -114,7 +114,12 @@ fun LogScreen(vm: MoodViewModel, entryId: String?, onDone: (() -> Unit)?) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            if (existing != null) "Edit entry" else "How are you feeling?",
+            if (existing != null) "Edit entry" else when (java.time.LocalTime.now().hour) {
+                in 5..11 -> "Good morning! How are you feeling?"
+                in 12..16 -> "Good afternoon! How are you feeling?"
+                in 17..21 -> "Good evening! How are you feeling?"
+                else -> "Up late? How are you feeling?"
+            },
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
         )
