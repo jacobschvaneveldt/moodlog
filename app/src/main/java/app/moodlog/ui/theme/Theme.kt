@@ -1,55 +1,72 @@
 package app.moodlog.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 
-private val Light = lightColorScheme(primary = Color(0xFF5B5BD6), secondary = Color(0xFF7C6FD0))
-private val Dark = darkColorScheme(primary = Color(0xFFB4B4FF), secondary = Color(0xFFC9BFFF))
+/** Minimal dark palette: near-black surfaces, soft lavender accent, white text. */
+object Palette {
+    val Background = Color(0xFF141318)
+    val Surface = Color(0xFF1D1C22)
+    val SurfaceHigh = Color(0xFF26252C)
+    val Line = Color(0xFF3A3941)
+    val Text = Color(0xFFF4F3F7)
+    val TextMuted = Color(0xFF9D9CA6)
+    val Accent = Color(0xFFB7A6F7)
+}
+
+private val Scheme = darkColorScheme(
+    primary = Palette.Accent,
+    onPrimary = Palette.Background,
+    primaryContainer = Palette.SurfaceHigh,
+    onPrimaryContainer = Palette.Text,
+    secondary = Palette.Accent,
+    onSecondary = Palette.Background,
+    secondaryContainer = Palette.Text,
+    onSecondaryContainer = Palette.Background,
+    background = Palette.Background,
+    onBackground = Palette.Text,
+    surface = Palette.Background,
+    onSurface = Palette.Text,
+    surfaceVariant = Palette.Surface,
+    onSurfaceVariant = Palette.TextMuted,
+    surfaceContainerLowest = Palette.Background,
+    surfaceContainerLow = Palette.Surface,
+    surfaceContainer = Palette.Surface,
+    surfaceContainerHigh = Palette.SurfaceHigh,
+    surfaceContainerHighest = Palette.SurfaceHigh,
+    outline = Palette.Line,
+    outlineVariant = Palette.Line,
+)
+
+private val Type = Typography().let { t ->
+    t.copy(
+        headlineSmall = t.headlineSmall.copy(fontWeight = FontWeight.Normal, letterSpacing = 0.sp),
+        titleLarge = t.titleLarge.copy(fontWeight = FontWeight.Normal),
+        titleMedium = t.titleMedium.copy(fontWeight = FontWeight.Medium),
+        labelLarge = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.Medium),
+    )
+}
 
 @Composable
 fun MoodLogTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val scheme = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(LocalContext.current) else dynamicLightColorScheme(LocalContext.current)
-        dark -> Dark
-        else -> Light
-    }
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(colorScheme = Scheme, typography = Type, content = content)
 }
 
-private val Low = Color(0xFFE5484D)
-private val Mid = Color(0xFFF5B83D)
-private val High = Color(0xFF30A46C)
+private val Low = Color(0xFFEF8181)
+private val Mid = Color(0xFFF2D479)
+private val High = Color(0xFF8FCFBE)
 
-/** Color for a (possibly fractional) rating 1..10: red to amber to green. */
+/** Color for a (possibly fractional) rating 1..10: soft coral to yellow to mint. */
 fun moodColor(rating: Float): Color {
     val r = rating.coerceIn(1f, 10f)
     return if (r <= 5.5f) lerp(Low, Mid, (r - 1f) / 4.5f) else lerp(Mid, High, (r - 5.5f) / 4.5f)
 }
 
 fun moodColor(rating: Int): Color = moodColor(rating.toFloat())
-
-fun moodEmoji(rating: Int): String = when (rating) {
-    1 -> "😭"; 2 -> "😢"; 3 -> "😞"; 4 -> "🙁"; 5 -> "😐"
-    6 -> "🙂"; 7 -> "😊"; 8 -> "😄"; 9 -> "😁"; else -> "🤩"
-}
-
-fun moodLabel(rating: Int): String = when (rating) {
-    1 -> "Awful"; 2 -> "Very bad"; 3 -> "Bad"; 4 -> "Meh"; 5 -> "Okay"
-    6 -> "Fine"; 7 -> "Good"; 8 -> "Great"; 9 -> "Excellent"; else -> "Amazing"
-}
-
-val DEFAULT_TAGS = listOf(
-    "Work", "Exercise", "Friends", "Family", "Sleep", "Outdoors",
-    "Stress", "Hobby", "Food", "Health", "Partner", "Rest",
-)

@@ -37,9 +37,12 @@ android {
         debug {
             signingConfigs.findByName("shared")?.let { signingConfig = it }
         }
+        // CI ships the release build: R8-optimized and non-debuggable, so it starts and scrolls much faster.
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.findByName("shared") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions {

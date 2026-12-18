@@ -9,6 +9,6 @@ import app.moodlog.update.Updater
 /** Tiny manual dependency container. */
 class AppContainer(context: Context) {
     private val db = MoodDatabase.build(context)
-    val repository = MoodRepository(db.moodDao(), NoOpSyncProvider)
+    val repository = MoodRepository(db.moodDao(), db.tagDao(), NoOpSyncProvider)
     val updater = Updater(context.applicationContext)
 }

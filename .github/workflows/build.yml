@@ -34,8 +34,8 @@ jobs:
             echo "::warning::No shared signing key; in-app updates won't install over this build."
           fi
       # ubuntu-latest runners ship with the Android SDK preinstalled (ANDROID_HOME)
-      - run: chmod +x gradlew && ./gradlew assembleDebug --stacktrace
-      - run: cp app/build/outputs/apk/debug/app-debug.apk MoodLog.apk
+      - run: chmod +x gradlew && ./gradlew assembleRelease --stacktrace
+      - run: cp app/build/outputs/apk/release/app-release.apk MoodLog.apk
       - uses: actions/upload-artifact@v4
         with:
           name: moodlog-debug-apk

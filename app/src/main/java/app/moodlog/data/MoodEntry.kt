@@ -1,5 +1,6 @@
 package app.moodlog.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -23,6 +24,9 @@ data class MoodEntry(
     /** Mood rating, 1 (worst) to 10 (best). */
     val rating: Int,
     val note: String = "",
+    /** Feelings-wheel path, e.g. "Fearful/Scared/Helpless". Empty for older entries. */
+    @ColumnInfo(defaultValue = "")
+    val emotion: String = "",
     /** Comma-separated tags, e.g. "Work,Exercise". */
     val tags: String = "",
     /** When the mood was felt, epoch millis. */

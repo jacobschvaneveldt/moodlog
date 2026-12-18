@@ -31,7 +31,6 @@ import app.moodlog.ui.charts.DivergingBars
 import app.moodlog.ui.charts.MoodCalendar
 import app.moodlog.ui.charts.TrendChart
 import app.moodlog.ui.theme.moodColor
-import app.moodlog.ui.theme.moodEmoji
 
 @Composable
 fun InsightsScreen(vm: MoodViewModel) {
@@ -114,7 +113,7 @@ fun InsightsScreen(vm: MoodViewModel) {
 private fun SummaryGrid(s: MoodStats) {
     val change = s.changeVsPrevious
     val tiles = listOf(
-        Tile("Average", "%.1f".format(s.average), moodEmoji(Math.round(s.average).coerceIn(1, 10)), moodColor(s.average)),
+        Tile("Average", "%.1f".format(s.average), null, moodColor(s.average)),
         Tile("Entries", "${s.count}", "in ${s.daily.size} days"),
         Tile("Median", "%.1f".format(s.median)),
         Tile("Range", "${s.worst} – ${s.best}", "lowest – highest"),

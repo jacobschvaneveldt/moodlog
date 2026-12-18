@@ -9,9 +9,19 @@ import kotlinx.coroutines.flow.Flow
  */
 class MoodRepository(
     private val dao: MoodDao,
+    private val tagDao: TagDao,
     private val sync: SyncProvider,
 ) {
     val entries: Flow<List<MoodEntry>> = dao.observeAll()
+
+    val tags: Flow<List<Tag>> = tagDao.observeAll()
+
+    suspend fun addTag(name: String) {
+        val clean = name.replace(",", " ").trim()
+        if (clean.isNotEmpty()) tagDao.insert(Tag(clean))
+    }
+
+    suspend fun deleteTag(name: String) = tagDao.delete(name)
 
     suspend fun get(id: String): MoodEntry? = dao.getById(id)
 
@@ -40,8 +50,15 @@ class MoodRepository(
                 if (day.dayOfWeek.value >= 6) mood += 0.7
                 chosen.forEach { mood += boost[it] ?: 0.0 }
                 val hour = if (k == 0) 8 + rnd.nextInt(5) else 17 + rnd.nextInt(5)
+                val r = Math.round(mood).toInt().coerceIn(1, 10)
+                val pool = Emotions.all.filter { it.level == 2 && when {
+                    r >= 7 -> it.core.name in setOf("Happy", "Surprised")
+                    r >= 5 -> it.core.name in setOf("Happy", "Bad", "Surprised")
+                    else -> it.core.name in setOf("Sad", "Fearful", "Angry", "Bad")
+                } }
                 list += MoodEntry(
                     id = "sample-$d-$k",
+                    emotion = pool[rnd.nextInt(pool.size)].id,
                     rating = Math.round(mood).toInt().coerceIn(1, 10),
                     note = if (rnd.nextInt(3) == 0) "Sample entry" else "",
                     tags = MoodEntry.joinTags(chosen),

@@ -1,10 +1,13 @@
 package app.moodlog.ui.log
 
 import android.widget.Toast
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,241 +15,342 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import app.moodlog.data.Emotion
+import app.moodlog.data.Emotions
 import app.moodlog.data.MoodEntry
 import app.moodlog.ui.MoodViewModel
-import app.moodlog.ui.theme.DEFAULT_TAGS
-import app.moodlog.ui.theme.moodColor
-import app.moodlog.ui.theme.moodEmoji
-import app.moodlog.ui.theme.moodLabel
+import app.moodlog.ui.theme.Palette
+import kotlinx.coroutines.launch
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+private val PillShape = RoundedCornerShape(50)
+
+@Composable
+private fun PrimaryButton(text: String, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        shape = PillShape,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Palette.Text,
+            contentColor = Palette.Background,
+            disabledContainerColor = Palette.SurfaceHigh,
+            disabledContentColor = Palette.TextMuted,
+        ),
+        modifier = modifier.fillMaxWidth().height(52.dp),
+    ) { Text(text, style = MaterialTheme.typography.labelLarge) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LogScreen(vm: MoodViewModel, entryId: String?, onDone: (() -> Unit)?) {
     val context = LocalContext.current
-    val zone = ZoneId.systemDefault()
-    val allEntries by vm.entries.collectAsState()
-
     var existing by remember { mutableStateOf<MoodEntry?>(null) }
-    var rating by rememberSaveable { mutableIntStateOf(6) }
-    var note by rememberSaveable { mutableStateOf("") }
-    var tags by rememberSaveable { mutableStateOf(listOf<String>()) }
-    var timestamp by rememberSaveable { mutableLongStateOf(System.currentTimeMillis()) }
-    var customTime by rememberSaveable { mutableStateOf(false) }
-    var newTag by rememberSaveable { mutableStateOf("") }
-    var showDate by remember { mutableStateOf(false) }
-    var showTime by remember { mutableStateOf(false) }
+    var emotionId by rememberSaveable { mutableStateOf<String?>(null) }
+    var showSheet by rememberSaveable { mutableStateOf(false) }
+    var loaded by remember { mutableStateOf(entryId == null) }
 
     LaunchedEffect(entryId) {
         if (entryId != null) {
             vm.get(entryId)?.let { e ->
                 existing = e
-                rating = e.rating; note = e.note; tags = e.tagList; timestamp = e.timestamp; customTime = true
+                emotionId = e.emotion.ifEmpty { null }
+                showSheet = true
             }
+            loaded = true
         }
     }
+    if (!loaded) return
 
-    val knownTags = remember(allEntries, tags) {
-        (DEFAULT_TAGS + (allEntries ?: emptyList()).flatMap { it.tagList } + tags).distinct()
-    }
-    val color by animateColorAsState(moodColor(rating), label = "moodColor")
-    val dateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(timestamp), zone)
+    val selected = emotionId?.let(Emotions::find)
 
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            if (existing != null) "Edit entry" else when (java.time.LocalTime.now().hour) {
-                in 5..11 -> "Good morning! How are you feeling?"
-                in 12..16 -> "Good afternoon! How are you feeling?"
-                in 17..21 -> "Good evening! How are you feeling?"
-                else -> "Up late? How are you feeling?"
-            },
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Spacer(Modifier.height(20.dp))
-        Box(
-            Modifier
-                .size(140.dp)
-                .background(color.copy(alpha = 0.18f), CircleShape)
-                .border(3.dp, color, CircleShape),
-            contentAlignment = Alignment.Center,
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            Text(
+                greeting(),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 4.dp),
+            )
+            EmotionWheel(
+                selectedId = emotionId,
+                onSelect = { emotionId = it.id },
+                modifier = Modifier.fillMaxWidth().weight(1f),
+            )
+            EmotionDescription(selected, Modifier.fillMaxWidth().height(150.dp).padding(horizontal = 24.dp, vertical = 12.dp))
+            Spacer(Modifier.height(84.dp))
+        }
+        AnimatedVisibility(
+            visible = selected != null,
+            enter = fadeIn() + slideInVertically { it },
+            exit = fadeOut() + slideOutVertically { it },
+            modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 24.dp, vertical = 16.dp),
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(moodEmoji(rating), fontSize = 48.sp)
-                Text("$rating / 10", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = color)
-            }
+            PrimaryButton("Confirm") { showSheet = true }
         }
-        Spacer(Modifier.height(8.dp))
-        Text(moodLabel(rating), style = MaterialTheme.typography.titleMedium, color = color)
-        Spacer(Modifier.height(12.dp))
+    }
 
-        Slider(
-            value = rating.toFloat(),
-            onValueChange = { rating = it.toInt().coerceIn(1, 10) },
-            valueRange = 1f..10f,
-            steps = 8,
-            colors = SliderDefaults.colors(thumbColor = color, activeTrackColor = color),
+    if (showSheet && selected != null) {
+        EntrySheet(
+            vm = vm,
+            emotion = selected,
+            existing = existing,
+            onDismiss = { showSheet = false },
+            onSaved = {
+                Toast.makeText(context, if (existing != null) "Entry updated" else "Saved", Toast.LENGTH_SHORT).show()
+                showSheet = false
+                emotionId = null
+                onDone?.invoke()
+            },
         )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            (1..10).forEach { n ->
-                val selected = n == rating
-                Box(
-                    Modifier
-                        .size(30.dp)
-                        .background(if (selected) moodColor(n) else Color.Transparent, CircleShape)
-                        .border(1.dp, moodColor(n), CircleShape)
-                        .clickable { rating = n },
-                    contentAlignment = Alignment.Center,
-                ) {
+    }
+}
+
+private fun greeting(): String = when (LocalTime.now().hour) {
+    in 5..11 -> "Good morning.\nHow are you feeling?"
+    in 12..16 -> "Good afternoon.\nHow are you feeling?"
+    in 17..21 -> "Good evening.\nHow are you feeling?"
+    else -> "Up late?\nHow are you feeling?"
+}
+
+@Composable
+private fun EmotionDescription(emotion: Emotion?, modifier: Modifier) {
+    AnimatedContent(
+        targetState = emotion,
+        transitionSpec = { fadeIn() togetherWith fadeOut() },
+        label = "description",
+        modifier = modifier,
+    ) { e ->
+        Column {
+            if (e == null) {
+                Text(
+                    "Scroll to turn the wheel. Tap the feeling that fits best, from broad in the middle to specific at the edge.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                if (e.parent != null) {
                     Text(
-                        "$n",
-                        fontSize = 13.sp,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+                        e.path.dropLast(1).joinToString("  ·  ") { it.name },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                Text(e.name, style = MaterialTheme.typography.headlineSmall)
+                Spacer(Modifier.height(6.dp))
+                Text(e.description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
 
-        Spacer(Modifier.height(20.dp))
-        OutlinedTextField(
-            value = note,
-            onValueChange = { note = it },
-            label = { Text("Notes (optional)") },
-            placeholder = { Text("What's on your mind?") },
-            modifier = Modifier.fillMaxWidth(),
-            minLines = 3,
-            maxLines = 8,
-        )
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+private fun EntrySheet(
+    vm: MoodViewModel,
+    emotion: Emotion,
+    existing: MoodEntry?,
+    onDismiss: () -> Unit,
+    onSaved: () -> Unit,
+) {
+    val zone = ZoneId.systemDefault()
+    val scope = rememberCoroutineScope()
+    val savedTags by vm.repository.tags.collectAsState(initial = emptyList())
 
-        Spacer(Modifier.height(16.dp))
-        Text("What's going on?", style = MaterialTheme.typography.titleSmall, modifier = Modifier.fillMaxWidth())
-        Spacer(Modifier.height(6.dp))
-        FlowRow(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+    var rating by rememberSaveable { mutableStateOf(existing?.rating) }
+    var note by rememberSaveable { mutableStateOf(existing?.note ?: "") }
+    var tags by rememberSaveable { mutableStateOf(existing?.tagList ?: emptyList()) }
+    var timestamp by rememberSaveable { mutableLongStateOf(existing?.timestamp ?: System.currentTimeMillis()) }
+    var customTime by rememberSaveable { mutableStateOf(existing != null) }
+    var editingTags by rememberSaveable { mutableStateOf(false) }
+    var newTag by rememberSaveable { mutableStateOf("") }
+    var showDate by remember { mutableStateOf(false) }
+    var showTime by remember { mutableStateOf(false) }
+    val dateTime = LocalDateTime.ofInstant(Instant.ofEpochMilli(timestamp), zone)
+
+    fun addTag() {
+        val t = newTag.replace(",", " ").trim()
+        if (t.isNotEmpty()) {
+            scope.launch { vm.repository.addTag(t) }
+            if (t !in tags) tags = tags + t
+        }
+        newTag = ""
+    }
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        unfocusedBorderColor = Palette.Line,
+        focusedBorderColor = Palette.Text,
+        cursorColor = Palette.Text,
+    )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Palette.Surface,
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 24.dp),
         ) {
-            knownTags.forEach { tag ->
-                FilterChip(
-                    selected = tag in tags,
-                    onClick = { tags = if (tag in tags) tags - tag else tags + tag },
-                    label = { Text(tag) },
-                )
+            Text(emotion.name, style = MaterialTheme.typography.headlineSmall)
+            val whenLabel = if (!customTime) "Now" else {
+                val d = dateTime.toLocalDate()
+                val day = when (d) {
+                    LocalDate.now() -> "Today"
+                    LocalDate.now().minusDays(1) -> "Yesterday"
+                    else -> d.format(DateTimeFormatter.ofPattern("EEE d MMM"))
+                }
+                "$day, ${dateTime.format(DateTimeFormatter.ofPattern("h:mm a"))}"
             }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(whenLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { showDate = true }) { Text("Change", color = Palette.Text) }
+            }
+
+            Spacer(Modifier.height(12.dp))
             OutlinedTextField(
-                value = newTag,
-                onValueChange = { newTag = it.replace(",", "") },
-                label = { Text("Add a tag") },
-                singleLine = true,
-                modifier = Modifier.weight(1f),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = {
-                    val t = newTag.trim()
-                    if (t.isNotEmpty() && t !in tags) tags = tags + t
-                    newTag = ""
-                }),
+                value = note,
+                onValueChange = { note = it },
+                placeholder = { Text("Notes (optional)") },
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3,
+                maxLines = 8,
+                shape = RoundedCornerShape(16.dp),
+                colors = fieldColors,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
-            IconButton(onClick = {
-                val t = newTag.trim()
-                if (t.isNotEmpty() && t !in tags) tags = tags + t
-                newTag = ""
-            }) { Icon(Icons.Filled.Add, contentDescription = "Add tag") }
-        }
 
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AssistChip(
-                onClick = { showDate = true },
-                label = { Text(if (customTime) dateTime.format(DateTimeFormatter.ofPattern("EEE d MMM yyyy")) else "Today") },
-                leadingIcon = { Icon(Icons.Filled.CalendarMonth, null) },
-            )
-            AssistChip(
-                onClick = { showTime = true },
-                label = { Text(if (customTime) dateTime.format(DateTimeFormatter.ofPattern("HH:mm")) else "Now") },
-                leadingIcon = { Icon(Icons.Filled.Schedule, null) },
-            )
-        }
-
-        Spacer(Modifier.height(24.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (onDone != null) {
-                OutlinedButton(onClick = onDone, modifier = Modifier.weight(1f)) { Text("Cancel") }
+            Spacer(Modifier.height(20.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Tags", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                TextButton(onClick = { editingTags = !editingTags }) {
+                    Text(if (editingTags) "Done" else "Edit", color = Palette.Text)
+                }
             }
-            Button(
-                onClick = {
-                    val ts = if (customTime) timestamp else System.currentTimeMillis()
-                    val entry = existing?.copy(rating = rating, note = note.trim(), tags = MoodEntry.joinTags(tags), timestamp = ts)
-                        ?: MoodEntry(rating = rating, note = note.trim(), tags = MoodEntry.joinTags(tags), timestamp = ts)
-                    vm.save(entry)
-                    Toast.makeText(context, if (existing != null) "Entry updated" else "Mood saved", Toast.LENGTH_SHORT).show()
-                    if (onDone != null) onDone() else {
-                        note = ""; tags = emptyList(); customTime = false; timestamp = System.currentTimeMillis()
+            val shown = (savedTags.map { it.name } + tags).distinct()
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(0.dp)) {
+                shown.forEach { tag ->
+                    if (editingTags) {
+                        InputChip(
+                            selected = false,
+                            onClick = {
+                                scope.launch { vm.repository.deleteTag(tag) }
+                                tags = tags - tag
+                            },
+                            label = { Text(tag) },
+                            trailingIcon = { Icon(Icons.Filled.Close, contentDescription = "Delete $tag", Modifier.size(16.dp)) },
+                            shape = PillShape,
+                        )
+                    } else {
+                        FilterChip(
+                            selected = tag in tags,
+                            onClick = { tags = if (tag in tags) tags - tag else tags + tag },
+                            label = { Text(tag) },
+                            shape = PillShape,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Palette.Text,
+                                selectedLabelColor = Palette.Background,
+                            ),
+                        )
                     }
-                },
-                modifier = Modifier.weight(1f),
-            ) { Text(if (existing != null) "Save changes" else "Save mood") }
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = newTag,
+                    onValueChange = { newTag = it.replace(",", "") },
+                    placeholder = { Text("New tag") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f),
+                    shape = PillShape,
+                    colors = fieldColors,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, capitalization = KeyboardCapitalization.Words),
+                    keyboardActions = KeyboardActions(onDone = { addTag() }),
+                )
+                IconButton(onClick = { addTag() }) { Icon(Icons.Filled.Add, contentDescription = "Add tag") }
+            }
+
+            Spacer(Modifier.height(24.dp))
+            Text("Rate your mood", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(12.dp))
+            RatingRow(selected = rating, onSelect = { rating = it })
+
+            Spacer(Modifier.height(24.dp))
+            PrimaryButton(if (existing != null) "Save changes" else "Save", enabled = rating != null) {
+                val r = rating ?: return@PrimaryButton
+                val ts = if (customTime) timestamp else System.currentTimeMillis()
+                val base = existing ?: MoodEntry(rating = r)
+                vm.save(
+                    base.copy(
+                        rating = r,
+                        emotion = emotion.id,
+                        note = note.trim(),
+                        tags = MoodEntry.joinTags(tags),
+                        timestamp = ts,
+                    )
+                )
+                onSaved()
+            }
         }
     }
 
@@ -264,7 +368,8 @@ fun LogScreen(vm: MoodViewModel, entryId: String?, onDone: (() -> Unit)?) {
                         customTime = true
                     }
                     showDate = false
-                }) { Text("OK") }
+                    showTime = true
+                }) { Text("Next") }
             },
             dismissButton = { TextButton(onClick = { showDate = false }) { Text("Cancel") } },
         ) { DatePicker(state) }

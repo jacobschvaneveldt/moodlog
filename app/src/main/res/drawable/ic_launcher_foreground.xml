@@ -10,11 +10,11 @@
         android:pathData="M54,30a24,24 0,1 1,0 48a24,24 0,1 1,0 -48z" />
     <!-- eyes -->
     <path
-        android:fillColor="#5B5BD6"
+        android:fillColor="#B7A6F7"
         android:pathData="M45,47a3,3 0,1 1,0 6a3,3 0,1 1,0 -6z M63,47a3,3 0,1 1,0 6a3,3 0,1 1,0 -6z" />
     <!-- smile -->
     <path
-        android:strokeColor="#5B5BD6"
+        android:strokeColor="#B7A6F7"
         android:strokeWidth="3.5"
         android:strokeLineCap="round"
         android:fillColor="#00000000"

@@ -18,6 +18,7 @@ object BackupCodec {
                     .put("id", e.id)
                     .put("rating", e.rating)
                     .put("note", e.note)
+                    .put("emotion", e.emotion)
                     .put("tags", e.tags)
                     .put("timestamp", e.timestamp)
                     .put("updatedAt", e.updatedAt)
@@ -39,6 +40,7 @@ object BackupCodec {
                 id = o.getString("id"),
                 rating = o.getInt("rating").coerceIn(1, 10),
                 note = o.optString("note", ""),
+                emotion = o.optString("emotion", ""),
                 tags = o.optString("tags", ""),
                 timestamp = o.getLong("timestamp"),
                 updatedAt = o.optLong("updatedAt", o.getLong("timestamp")),
@@ -48,10 +50,11 @@ object BackupCodec {
 
     fun toCsv(entries: List<MoodEntry>): String {
         val fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault())
-        val sb = StringBuilder("date,rating,tags,note\n")
+        val sb = StringBuilder("date,rating,emotion,tags,note\n")
         entries.sortedBy { it.timestamp }.forEach { e ->
             sb.append(fmt.format(Instant.ofEpochMilli(e.timestamp))).append(',')
                 .append(e.rating).append(',')
+                .append(csv(e.emotion.replace("/", " > "))).append(',')
                 .append(csv(e.tags.replace(",", "; "))).append(',')
                 .append(csv(e.note)).append('\n')
         }

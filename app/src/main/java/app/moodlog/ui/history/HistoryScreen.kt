@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.sp
 import app.moodlog.data.MoodEntry
 import app.moodlog.ui.MoodViewModel
 import app.moodlog.ui.theme.moodColor
-import app.moodlog.ui.theme.moodEmoji
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -153,14 +152,14 @@ private fun EntryCard(entry: MoodEntry, zone: ZoneId, onClick: () -> Unit, onDel
                     .background(moodColor(entry.rating), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(moodEmoji(entry.rating), fontSize = 18.sp)
-                    Text("${entry.rating}", fontWeight = FontWeight.Bold, fontSize = 13.sp, color = androidx.compose.ui.graphics.Color.White)
-                }
+                Text("${entry.rating}", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = androidx.compose.ui.graphics.Color.Black)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(time, style = MaterialTheme.typography.labelLarge)
+                app.moodlog.data.Emotions.find(entry.emotion)?.let { em ->
+                    Text(em.path.joinToString(" · ") { it.name }, style = MaterialTheme.typography.bodyMedium)
+                }
                 if (entry.tagList.isNotEmpty()) {
                     Text(
                         entry.tagList.joinToString(" · "),
